@@ -1,0 +1,86 @@
+// Gridiron IQ — core football + user data (SQLite for local MVP)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Team {
+  id        String @id @default(cuid())
+  city      String
+  name      String
+  abbr      String @unique
+  conference String
+  division   String
+  players         Player[]
+  defenseProfile  DefenseProfile?
+  homeMatchups    Matchup[] @relation("HomeTeam")
+  awayMatchups    Matchup[] @relation("AwayTeam")
+}
+
+model Player {
+  id         String @id @default(cuid())
+  teamId     String
+  team       Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name       String
+  position   String
+  number     Int?
+  fantasyStats FantasyStat[]
+
+  @@index([name])
+  @@index([teamId])
+}
+
+model FantasyStat {
+  id           String @id @default(cuid())
+  playerId     String
+  player       Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  season       Int
+  gamesPlayed  Int
+  fantasyPPG   Float
+  seasonPoints Float
+  notes        String?
+
+  @@unique([playerId, season])
+}
+
+/// How an opponent defense tends to play — drives matchup blurbs on player pages.
+model DefenseProfile {
+  id         String @id @default(cuid())
+  teamId     String @unique
+  team       Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  zoneRate   Float
+  manRate    Float
+  blitzRate  Float
+  cover2Pct  Float?
+  cover3Pct  Float?
+  summary    String
+  vsPassRank Int?
+  vsRushRank Int?
+}
+
+model Matchup {
+  id         String   @id @default(cuid())
+  week       Int
+  season     Int
+  homeTeamId String
+  awayTeamId String
+  homeTeam   Team     @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  awayTeam   Team     @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
+  kickoff    DateTime?
+
+  @@index([season, week])
+}
